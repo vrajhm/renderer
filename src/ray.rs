@@ -60,6 +60,49 @@ impl fmt::Display for Ray {
 mod tests {
     use super::*;
 
+    fn assert_vec_close(actual: Vec3, expected: Vec3) {
+        assert!(
+            actual.abs_diff_eq(expected, 1e-5),
+            "expected {expected}, got {actual}"
+        );
+    }
+
+    #[test]
+    fn identity_preserves_ray() {
+        let ray = Ray::new(Vec3::new(1.0, -2.0, 3.0), Vec3::new(4.0, 5.0, -6.0));
+        assert_eq!(ray.transform(Mat4::IDENTITY), ray);
+    }
+
+    #[test]
+    fn nonuniform_scale_changes_origin_and_direction() {
+        let ray = Ray::new(Vec3::new(1.0, 2.0, 3.0), Vec3::new(2.0, -1.0, 4.0));
+        let scaled = ray.transform(Mat4::from_scale(Vec3::new(2.0, 3.0, 4.0)));
+        assert_eq!(scaled.origin(), Vec3::new(2.0, 6.0, 12.0));
+        assert_eq!(scaled.direction(), Vec3::new(4.0, -3.0, 16.0));
+    }
+
+    #[test]
+    fn rotation_turns_origin_and_direction() {
+        let ray = Ray::new(Vec3::X, Vec3::Y);
+        let rotated = ray.transform(Mat4::from_rotation_z(std::f32::consts::FRAC_PI_2));
+        assert_vec_close(rotated.origin(), Vec3::Y);
+        assert_vec_close(rotated.direction(), -Vec3::X);
+    }
+
+    #[test]
+    fn transforming_ray_preserves_point_parameter() {
+        let ray = Ray::new(Vec3::new(1.0, 2.0, 3.0), Vec3::new(2.0, -1.0, 4.0));
+        let matrix = Mat4::from_translation(Vec3::new(5.0, -3.0, 2.0))
+            * Mat4::from_rotation_z(0.7)
+            * Mat4::from_scale(Vec3::new(2.0, 3.0, 4.0));
+        for t in [-2.0, 0.0, 0.5, 3.0] {
+            assert_vec_close(
+                ray.transform(matrix).at(t),
+                matrix.transform_point3(ray.at(t)),
+            );
+        }
+    }
+
     #[test]
     fn constructor_and_accessors_preserve_inputs() {
         let origin = Vec3::new(1.0, 2.0, 3.0);
