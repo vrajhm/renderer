@@ -1,4 +1,6 @@
-use glam::Vec3;
+use std::fmt;
+
+use glam::{Mat4, Vec3};
 
 /// A parametric ray: `origin + t * direction`.
 ///
@@ -26,6 +28,31 @@ impl Ray {
     /// `t` is a distance only when direction has unit length.
     pub fn at(&self, t: f32) -> Vec3 {
         self.origin + t * self.direction
+    }
+
+    /// Returns a transformed copy using an affine matrix (translation, rotation,
+    /// scale, or shear). Perspective projection matrices are not supported.
+    /// Direction is not normalized, preserving the ray's parameter `t`.
+    pub fn transform(&self, matrix: Mat4) -> Self {
+        Self::new(
+            matrix.transform_point3(self.origin),
+            matrix.transform_vector3(self.direction),
+        )
+    }
+}
+
+impl fmt::Display for Ray {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "Ray {{ origin: ({}, {}, {}), direction: ({}, {}, {}) }}",
+            self.origin.x,
+            self.origin.y,
+            self.origin.z,
+            self.direction.x,
+            self.direction.y,
+            self.direction.z
+        )
     }
 }
 
@@ -58,5 +85,23 @@ mod tests {
     fn at_negative_parameter_goes_backwards() {
         let ray = Ray::new(Vec3::new(1.0, 2.0, 3.0), Vec3::new(2.0, -4.0, 6.0));
         assert_eq!(ray.at(-1.0), Vec3::new(-1.0, 6.0, -3.0));
+    }
+
+    #[test]
+    fn translation_moves_only_origin() {
+        let ray = Ray::new(Vec3::new(1.0, 2.0, 3.0), Vec3::new(2.0, -4.0, 6.0));
+        let moved = ray.transform(Mat4::from_translation(Vec3::new(5.0, -2.0, 1.0)));
+        assert_eq!(moved.origin(), Vec3::new(6.0, 0.0, 4.0));
+        assert_eq!(moved.direction(), ray.direction());
+        assert_eq!(ray.origin(), Vec3::new(1.0, 2.0, 3.0));
+    }
+
+    #[test]
+    fn display_includes_origin_and_direction() {
+        let ray = Ray::new(Vec3::new(1.0, 2.0, 3.0), Vec3::new(0.0, -1.0, 2.0));
+        assert_eq!(
+            ray.to_string(),
+            "Ray { origin: (1, 2, 3), direction: (0, -1, 2) }"
+        );
     }
 }
