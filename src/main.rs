@@ -1,11 +1,14 @@
-use glam::{Mat4, Vec3};
-use renderer::Ray;
+use renderer::render::{BACKGROUND, demo_cameras, demo_scene, render};
 
-fn main() {
-    let ray = Ray::new(Vec3::new(1.0, 2.0, 3.0), Vec3::new(0.0, 0.0, -2.0));
-    println!("{ray}");
-    println!("Point at t = 0.5: {}", ray.at(0.5));
-
-    let moved = ray.transform(Mat4::from_translation(Vec3::new(5.0, 0.0, 0.0)));
-    println!("Translated: {moved}");
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let (width, height) = (1024, 768);
+    let spheres = demo_scene();
+    std::fs::create_dir_all("renders")?;
+    for (name, camera) in demo_cameras(width as f32 / height as f32) {
+        let film = render(&camera, &spheres, width, height, BACKGROUND);
+        let path = format!("renders/{name}.png");
+        film.save_png(&path)?;
+        println!("Saved {path} ({width} x {height})");
+    }
+    Ok(())
 }

@@ -1,6 +1,7 @@
 pub mod camera;
 pub mod film;
 pub mod ray;
+pub mod render;
 pub mod sphere;
 
 pub use camera::Camera;
