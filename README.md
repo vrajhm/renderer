@@ -1,85 +1,111 @@
-# Renderer: flat-color spheres
+# Renderer — materials, lights, and shadows
 
-Run `cargo test` to execute the 31 unit tests. Run `cargo run` from the project
-directory to generate three 1024×768 PNGs in `renders/` (existing outputs are
-replaced). `cargo run --release` renders the same scene with compiler optimization.
+A Rust CPU ray tracer with transformed spheres and infinite planes, Lambert and
+Blinn–Phong materials, two point lights, and hard shadows. All five submission
+images contain four spheres on a ground plane at **1024 × 768**.
 
-## Stage 1 submission
+## Run
 
-- `src/camera.rs`: pinhole camera, basis construction, and viewplane ray tests.
-- `src/film.rs`: RGB pixel storage, accessors, PNG export, and PNG round-trip test.
-- `src/sphere.rs`: sphere color and quadratic ray intersection, with hit tests.
-- `src/render.rs`: pixel-center sampling, closest-hit selection, and scene setup.
-- `src/main.rs`: writes `renders/front.png`, `renders/right.png`, and `renders/left.png`.
+```sh
+cargo test
+cargo run --release
+```
 
-Keep `src/ray.rs`, `src/lib.rs`, `Cargo.toml`, and `Cargo.lock` with the source if
-submitting a runnable project. Dependencies are `glam` and `image` (PNG only).
-The images use only three constant sphere colors and a constant background.
+The default command writes five PNGs to `renders/stage2/`. It replaces only those
+Stage 2 outputs. Four regularly spaced samples per pixel smooth silhouette and
+shadow boundaries; the point lights still produce hard geometric shadows.
 
-## Stage 1 learning steps
+```sh
+cargo run --release -- --preview  # quick 256×192 images in renders/previews/
+cargo run --release -- --stage1   # preserved experiments in renders/stage1/
+cargo clippy --all-targets -- -D warnings
+```
 
-1. **Camera.** Compute `forward = normalize(target - eye)`,
-   `right = normalize(forward × up_hint)`, and `up = right × forward`.
-   A viewplane one unit away has half-height `tan(vertical_fov / 2)` and
-   half-width `aspect * half_height`. The ray direction is
-   `forward + (2s - 1) * half_width * right + (2t - 1) * half_height * up`.
-   FOV inputs use degrees; trigonometry uses radians. The four-corner test uses
-   a 90° square viewplane, whose corners give directions `(±1, ±1, -1)`.
-2. **Film.** Each pixel stores `[red, green, blue]` as three `u8` values.
-   `set_pixel` uses `&mut self` because it changes storage; `get_pixel` only
-   borrows with `&self`. `save_png` returns a `Result`, allowing `main` to
-   propagate file errors with `?`. The round-trip test reloads the saved PNG and
-   compares every pixel, including its row and column.
-3. **Sphere.** Substitute `p = o + t*d` into `|p - center|² = radius²`.
-   With `oc = o - center`, this gives `a = d·d`, `half_b = oc·d`, and
-   `c = oc·oc - radius²`. The discriminant is `half_b² - a*c`; a negative
-   value means no hit. Test the smaller root first, then the larger root.
-   `Option<Hit>` expresses either a valid point and parameter or `None`.
-   Keeping `a` instead of assuming it equals one supports non-unit directions.
-4. **Render.** For pixel `(x, y)`, use `s = (x + 0.5) / width` and
-   `t = 1 - (y + 0.5) / height`. The half-pixel offset samples the center;
-   the vertical flip converts top-down image rows to bottom-up camera coordinates.
-   Start with the background and an infinite closest parameter, then replace
-   them whenever a nearer sphere is hit. No scene sorting is necessary.
+## Submission images
 
-The same sphere positions are used for every image. All cameras look toward
-`(0, 0.35, -0.7)` with world up `(0, 1, 0)`, aspect `4/3`, and vertical FOV `42°`:
-
-| Image | Camera eye |
+| File | Demonstration |
 | --- | --- |
-| Front | `(0, 1, 8)` |
-| Right | `(5, 2.5, 7)` |
-| Left | `(-4, 3, 7)` |
+| `01_lambert.png` | Diffuse-only materials, warm key light and cool fill |
+| `02_blinn_phong.png` | Same geometry, camera, and lights; specular highlights added |
+| `03_warm_cool.png` | Lower warm light and blue light, stronger color and shadow contrast |
+| `04_shininess.png` | Same blue diffuse/specular colors; powers 8, 24, 80, 256 from left to right |
+| `05_evening.png` | Alternate camera and lower warm key light producing longer shadows |
 
-The render tests check that all three spheres are visible and that rays hit
-multiple spheres in every view. Reversing the scene array must produce identical
-pixels. Try predicting which sphere covers another before opening each image.
+The assignment describes four images but requests five files. The fifth image
+covers the larger requested count. Every scene has exactly two point lights.
+Scene parameters live in `src/demo.rs`. The ground has a matte material in all
+five images. No image uses painted-in highlights, shadow textures, or AI artwork.
 
-## Earlier Ray assignment
+## Follow the code
 
-The assignment source and its unit tests are in `src/ray.rs`. It uses
-`glam = "0.30"` for `Vec3` and `Mat4`, declared in `Cargo.toml`.
+1. `main.rs` selects full-size, preview, or legacy output and saves each Film.
+2. `demo.rs` builds cameras, lights, four spheres, and a ground plane.
+3. `render.rs` converts pixel sample locations into camera rays, finds the closest
+   hit, calls `shade_pixel`, averages linear colors, then encodes display sRGB.
+4. `scene.rs` stores `Vec<Box<dyn Shape>>`. Each boxed object can be a different
+   concrete type while exposing the same `hit` operation. The closest ray
+   parameter determines visibility, independent of scene order for distinct hits.
+5. `shape.rs` defines the `Shape` trait, shared `ShapeData`, cached `Transform`,
+   and `Hit`. A hit contains world point, unit normal, ray parameter, front/back
+   face flag, and a copy of the material.
+6. `sphere.rs` intersects a local unit sphere. `plane.rs` intersects local `y=0`.
+   Each shape maps the incoming ray into object space with the inverse transform.
+   Ray directions are **not normalized** during this step, preserving `t` across
+   local and world space. Normals use inverse-transpose, then normalization.
+7. `material.rs` implements `shade_pixel`; `light.rs` defines point lights.
+   `film.rs`, `camera.rs`, and `ray.rs` retain the foundations from Stage 1.
 
-### Learning steps (one commit each)
+## Lighting math
 
-1. **Construction, accessors, and evaluation.** `Ray` stores private origin and
-   direction fields. `Self` means `Ray` inside its implementation. Methods take
-   `&self` to borrow an existing ray, and the accessors return copies of `Vec3`.
-   `at(t)` computes `origin + t * direction`. For origin `(1, 2, 3)` and direction
-   `(0, 0, -2)`, `at(0.5)` is `(1, 2, 2)`.
-2. **Transforms and printing.** A point has homogeneous coordinate `w = 1`, so
-   translation affects origin. A direction has `w = 0`, so translation does not
-   affect direction. Rotation and scaling affect both. `transform` returns a new
-   ray and accepts affine matrices, not perspective projections. Keeping direction
-   unnormalized preserves the parameter `t`. Implementing `Display` enables
-   `println!("{ray}")` and `ray.to_string()`; `fmt::Result` propagates formatting
-   errors to the caller.
-3. **Tests and example.** `#[cfg(test)]` includes the test module only in test
-   builds. Each `#[test]` function checks a behavior. Rotation uses approximate
-   comparisons because floating-point trigonometry introduces rounding errors.
-   The combined-transform test verifies that transforming `at(t)` agrees with
-   evaluating the transformed ray at the same `t`.
+For world point P, unit normal N, unit direction V toward the eye, and each light:
 
-For the earlier example, change direction from `(0, 0, -2)` to `(0, 0, -1)`
-and calculate `at(0.5)` again to see why `t` measures distance only for unit-length
-directions.
+```text
+L = normalize(light.position - P)
+H = normalize(L + V)
+D = max(dot(N, L), 0)
+S = max(dot(N, H), 0)^shininess
+color = ambient * diffuse
+      + sum(visible_light * intensity / distance² * (diffuse * D + specular * S))
+```
+
+The direct term is zero when `N·L <= 0`. Setting specular to `(0,0,0)` gives
+Lambert shading. A larger exponent makes the specular highlight narrower.
+`diffuse`, `specular`, light intensity, and ambient are linear RGB values.
+The tiny ambient term is a deliberate constant fill, not global illumination.
+The Blinn–Phong lobes are the conventional classroom form, not an energy-normalized
+physically based BRDF. The scene values are chosen to limit output clipping;
+values outside the display range are clamped before sRGB encoding.
+
+For each light, `Scene::is_shadowed` offsets the hit point by `1e-4 * normal` and
+traces toward that light. Any shape intersecting before the light blocks only
+that light's contribution. Objects beyond the light do not count. The bias is
+chosen for these scenes' world-unit scale; very differently scaled scenes may
+need a different bias. Both sides of a plane are hittable, with normals oriented
+toward the incident ray. Transparent materials and soft shadows are not included.
+
+## Verification and learning
+
+`cargo test` covers camera corner rays, ray transforms, PNG round trips, sphere
+roots, transformed planes, nonuniform-scale normals, mixed-shape depth ordering,
+Lambert values, Blinn–Phong highlights, inverse-square falloff, and shadow rays.
+Scene tests check all four spheres remain visible and the shininess materials
+vary only in exponent. Tests are beside the implementations.
+
+Read `docs/video-script.md` for a three-minute recording guide. The earlier Ray
+and Stage 1 teaching notes remain in `docs/stage1.md`; your latest Stage 1 scene
+experiments are retained in `src/stage1.rs`.
+
+## Package source files for submission
+
+After generating the final images:
+
+```sh
+python3 scripts/package_submission.py
+```
+
+This writes `submission/source_code.zip`, containing the Rust source files at the
+archive root, Cargo dependency files, and build instructions—no `.git`, `target`,
+or IDE/project directory. It also copies the five final PNGs and the video script
+to `submission/`. Record your own video using the script and add it to your upload.
+The generated submission folder and preview renders are ignored by Git; the five
+final Stage 2 PNGs are tracked with the source.
