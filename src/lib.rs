@@ -7,4 +7,15 @@ pub mod sphere;
 pub use camera::Camera;
 pub use film::Film;
 pub use ray::Ray;
-pub use sphere::{Hit, Sphere};
+pub use sphere::Sphere;
+
+pub mod material;
+pub mod plane;
+pub mod scene;
+pub mod shape;
+pub use material::Material;
+pub use plane::Plane;
+pub use scene::Scene;
+pub use shape::{Hit, Shape, ShapeData, Transform};
+
+pub mod stage1;
