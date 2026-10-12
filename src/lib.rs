@@ -19,3 +19,6 @@ pub use scene::Scene;
 pub use shape::{Hit, Shape, ShapeData, Transform};
 
 pub mod stage1;
+
+pub mod light;
+pub use light::PointLight;

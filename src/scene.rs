@@ -1,9 +1,14 @@
-use crate::{Hit, Ray, Shape};
+use crate::{Hit, PointLight, Ray, Shape};
+use glam::Vec3;
 
 /// Trait objects allow different concrete shapes in one collection.
 #[derive(Default)]
 pub struct Scene {
     pub shapes: Vec<Box<dyn Shape>>,
+    pub lights: Vec<PointLight>,
+    /// Small constant fill; not a simulation of indirect illumination.
+    pub ambient: Vec3,
+    pub background: Vec3,
 }
 
 impl Scene {

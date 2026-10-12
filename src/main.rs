@@ -1,4 +1,4 @@
-use renderer::render::{BACKGROUND, demo_cameras, demo_scene, render};
+use renderer::stage1::{BACKGROUND, demo_cameras, demo_scene, render};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (width, height) = (1024, 768);
