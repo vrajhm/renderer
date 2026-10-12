@@ -22,3 +22,5 @@ pub mod stage1;
 
 pub mod light;
 pub use light::PointLight;
+
+pub mod demo;
