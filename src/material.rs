@@ -39,7 +39,7 @@ pub fn shade_pixel(hit: &crate::Hit, view: Vec3, scene: &crate::Scene) -> Vec3 {
         }
         let light_direction = to_light / distance_squared.sqrt();
         let cosine = hit.normal.dot(light_direction).max(0.0);
-        if cosine <= 0.0 {
+        if cosine <= 0.0 || scene.is_shadowed(hit, light.position) {
             continue;
         }
         let half_vector = (light_direction + view).normalize_or_zero();
@@ -114,5 +114,39 @@ mod tests {
             .lights
             .push(PointLight::new(2.0 * Vec3::Y, Vec3::new(0.0, 4.0, 0.0)));
         assert_eq!(shade_pixel(&hit, Vec3::Y, &scene), Vec3::new(1.0, 2.0, 1.0));
+    }
+}
+
+#[cfg(test)]
+mod shadow_tests {
+    use super::*;
+    use crate::{Hit, PointLight, Scene, Sphere};
+
+    #[test]
+    fn shadow_removes_only_blocked_light_and_preserves_ambient() {
+        let material = Material::lambert(Vec3::ONE);
+        let hit = Hit {
+            t: 1.0,
+            point: Vec3::ZERO,
+            normal: Vec3::Y,
+            front_face: true,
+            material,
+        };
+        let mut scene = Scene::new();
+        scene.ambient = Vec3::splat(0.05);
+        scene
+            .lights
+            .push(PointLight::new(4.0 * Vec3::Y, Vec3::new(16.0, 0.0, 0.0)));
+        scene.lights.push(PointLight::new(
+            Vec3::new(4.0, 4.0, 0.0),
+            Vec3::new(0.0, 32.0, 0.0),
+        ));
+        let unblocked = shade_pixel(&hit, Vec3::Y, &scene);
+        scene.add(Sphere::new(2.0 * Vec3::Y, 0.5, [255; 3]));
+        let shadowed = shade_pixel(&hit, Vec3::Y, &scene);
+        assert!((shadowed.x - 0.05).abs() < 1e-6);
+        assert!((shadowed.y - unblocked.y).abs() < 1e-6);
+        assert!((shadowed.z - 0.05).abs() < 1e-6);
+        assert!(unblocked.x > shadowed.x);
     }
 }
