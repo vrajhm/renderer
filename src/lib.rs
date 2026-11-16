@@ -26,3 +26,4 @@ pub use light::PointLight;
 pub mod demo;
 
 pub mod texture;
+pub mod vase;
