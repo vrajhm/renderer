@@ -60,3 +60,96 @@ mod tests {
         );
     }
 }
+
+/// Local Y is the cylinder axis. The seam is at -Z; +Z is image center.
+#[derive(Debug, Clone, Copy)]
+pub struct CylindricalMap {
+    pub center: Vec2,
+    pub bottom: f32,
+    pub top: f32,
+}
+
+impl CylindricalMap {
+    pub fn new(center: Vec2, bottom: f32, top: f32) -> Self {
+        assert!(center.is_finite() && bottom.is_finite() && top.is_finite() && top > bottom);
+        Self {
+            center,
+            bottom,
+            top,
+        }
+    }
+
+    pub fn uv(&self, point: Vec3) -> Vec2 {
+        let angle = (point.x - self.center.x).atan2(point.z - self.center.y);
+        Vec2::new(
+            (0.5 + angle / std::f32::consts::TAU).rem_euclid(1.0),
+            ((point.y - self.bottom) / (self.top - self.bottom)).clamp(0.0, 1.0),
+        )
+    }
+}
+
+/// Replaces only diffuse reflectance; geometry, shadows, and specular are retained.
+pub struct TexturedShape<S> {
+    pub shape: S,
+    pub texture: Texture,
+    pub mapping: CylindricalMap,
+}
+
+impl<S: crate::Shape> crate::Shape for TexturedShape<S> {
+    fn data(&self) -> &crate::ShapeData {
+        self.shape.data()
+    }
+
+    fn hit(&self, ray: &crate::Ray, t_min: f32, t_max: f32) -> Option<crate::Hit> {
+        let mut hit = self.shape.hit(ray, t_min, t_max)?;
+        let local = self
+            .data()
+            .transform
+            .matrix()
+            .inverse()
+            .transform_point3(hit.point);
+        hit.material.diffuse = self.texture.sample(self.mapping.uv(local));
+        Some(hit)
+    }
+}
+
+#[cfg(test)]
+mod mapping_tests {
+    use super::*;
+    use crate::{Material, Ray, Shape, Sphere};
+    use glam::Mat4;
+
+    #[test]
+    fn cardinal_points_height_and_seam() {
+        let m = CylindricalMap::new(Vec2::ZERO, -1.0, 1.0);
+        for (p, u) in [(Vec3::Z, 0.5), (Vec3::X, 0.75), (-Vec3::X, 0.25)] {
+            assert!(m.uv(p).abs_diff_eq(Vec2::new(u, 0.5), 1e-6));
+        }
+        assert_eq!(m.uv(Vec3::Y).y, 1.0);
+        assert_eq!(m.uv(-Vec3::Y).y, 0.0);
+        let a = m.uv(Vec3::new(1e-5, 0.0, -1.0)).x;
+        let b = m.uv(Vec3::new(-1e-5, 0.0, -1.0)).x;
+        assert!(a > 0.999 && b < 0.001);
+    }
+
+    #[test]
+    fn transformed_object_uses_local_point_and_keeps_specular() {
+        let transform = Mat4::from_translation(Vec3::new(3.0, 2.0, 1.0))
+            * Mat4::from_rotation_y(0.8)
+            * Mat4::from_scale(Vec3::new(2.0, 3.0, 1.0));
+        let material = Material::new(Vec3::ZERO, Vec3::splat(0.4), 64.0);
+        let shape = TexturedShape {
+            shape: Sphere::with_transform(transform, material),
+            texture: Texture::new(RgbImage::from_raw(2, 1, vec![255, 0, 0, 0, 255, 0]).unwrap()),
+            mapping: CylindricalMap::new(Vec2::ZERO, -1.0, 1.0),
+        };
+        let ray = Ray::new(
+            transform.transform_point3(3.0 * Vec3::Z),
+            transform.transform_vector3(-Vec3::Z),
+        );
+        let hit = shape.hit(&ray, 0.0, 10.0).unwrap();
+        assert_eq!(hit.material.diffuse, Vec3::Y);
+        assert_eq!(hit.material.specular, material.specular);
+        assert_eq!(hit.material.shininess, 64.0);
+    }
+}
