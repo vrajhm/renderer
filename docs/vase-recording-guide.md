@@ -1,0 +1,31 @@
+# Three-minute recording guide
+
+Record your own screen and narration. Target 2:50 to stay within three minutes.
+
+0:00–0:30 — Show renders/vase/final.png. Introduce the original hollow baluster
+vase and cobalt/ivory/gold pattern. Show the texture image alongside the render.
+
+0:30–1:00 — Run `cargo run --release --bin vase -- --preview --grid`.
+Show that the numbers increase left to right and the arrows point upward.
+The seam is behind the vase. Four colored bands run from top to bottom.
+
+1:00–1:40 — Open src/texture.rs, CylindricalMap::uv. Explain:
+- Use the hit in object space so transforms do not move the pattern.
+- atan2(x,z) measures angle around the Y axis.
+- u = 0.5 + angle/(2*pi), wrapped into [0,1).
+- v = (y-bottom)/(top-bottom), clamped into [0,1].
+
+1:40–2:10 — Show Texture::sample. u selects a column; 1-v selects the image
+row because image files start at the top. Decode sRGB to linear light before
+shading. The render converts back to sRGB only after averaging pixel samples.
+
+2:10–2:35 — Show TexturedShape::hit. It replaces the diffuse color with the
+sampled texel while retaining the specular color and shininess. Show the
+existing Blinn-Phong shader in src/material.rs.
+
+2:35–2:50 — Show the original profile in src/vase.rs, then the final render.
+Mention that the neck compresses motifs because its circumference is smaller.
+Show `cargo test` if time permits; stop recording before 3:00.
+
+In the standalone packaged Source folder, omit `--bin vase` from commands
+if desired; vase is the default executable there.
