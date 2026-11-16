@@ -24,3 +24,5 @@ pub mod light;
 pub use light::PointLight;
 
 pub mod demo;
+
+pub mod texture;
