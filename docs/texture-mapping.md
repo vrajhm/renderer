@@ -71,3 +71,11 @@ in the standalone source package (which excludes the previous mesh assignment).
 Clippy passes with warnings denied in both. The standalone package successfully
 renders its preview from its own directory. All three ZIPs pass integrity checks.
 The full-size pattern and grid renders were visually checked for orientation.
+
+## Texture rotation
+
+Append `--rotate 90` to shift the texture by a quarter turn around the vase.
+The mapping adds `degrees / 360` to u before wrapping. Negative angles work,
+and a full turn returns to the original mapping. The vase geometry, v coordinate,
+and lights stay fixed. For a clear comparison, use `--preview --grid --rotate 90`;
+it saves `renders/vase/preview_grid_rotate_90.png`.

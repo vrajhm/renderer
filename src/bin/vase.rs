@@ -10,18 +10,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help") {
         println!(
-            "cargo run --release --bin vase -- [--preview] [--grid] [--texture PATH.png]\nOutputs renders/vase/final.png or grid.png; previews have a preview_ prefix."
+            "cargo run --release --bin vase -- [--preview] [--grid] [--texture PATH.png] [--rotate DEGREES]\nOutputs renders/vase/final.png or grid.png; previews have a preview_ prefix. Rotated renders add _rotate_DEGREES."
         );
         return Ok(());
     }
     let mut preview = false;
     let mut grid = false;
     let mut path = None;
+    let mut rotation = 0.0_f32;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "--preview" => preview = true,
             "--grid" => grid = true,
+            "--rotate" => {
+                i += 1;
+                rotation = args
+                    .get(i)
+                    .ok_or("--rotate requires degrees")?
+                    .parse()
+                    .map_err(|_| "--rotate requires a number, such as 90 or -45")?;
+                if !rotation.is_finite() {
+                    return Err("--rotate requires finite degrees".into());
+                }
+                rotation = rotation.rem_euclid(360.0);
+            }
             "--texture" => {
                 i += 1;
                 path = Some(args.get(i).ok_or("--texture requires a PNG path")?.clone());
@@ -44,7 +57,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Material::new(Vec3::ONE, Vec3::splat(0.24), 96.0),
         ),
         texture,
-        mapping: CylindricalMap::new(Vec2::ZERO, 0.0, HEIGHT),
+        mapping: CylindricalMap::new(Vec2::ZERO, 0.0, HEIGHT).with_rotation(rotation),
     });
     scene.add(Plane::new(
         Mat4::IDENTITY,
@@ -69,10 +82,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     let film = render(&camera, &scene, w, h, n);
     std::fs::create_dir_all("renders/vase")?;
+    let suffix = if rotation == 0.0 {
+        String::new()
+    } else {
+        format!("_rotate_{rotation}")
+    };
     let out = format!(
-        "renders/vase/{}{}.png",
+        "renders/vase/{}{}{}.png",
         if preview { "preview_" } else { "" },
-        if grid { "grid" } else { "final" }
+        if grid { "grid" } else { "final" },
+        suffix
     );
     film.save_png(&out)?;
     println!("Saved {out} ({w} x {h})");

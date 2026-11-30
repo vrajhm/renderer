@@ -29,3 +29,22 @@ Show `cargo test` if time permits; stop recording before 3:00.
 
 In the standalone packaged Source folder, omit `--bin vase` from commands
 if desired; vase is the default executable there.
+
+## Extra demonstration: rotate the texture
+
+```sh
+cargo run --release --bin vase -- --preview --grid
+cargo run --release --bin vase -- --preview --grid --rotate 90
+```
+
+Compare `renders/vase/preview_grid.png` with
+`renders/vase/preview_grid_rotate_90.png`. The vase and lighting stay in place
+while the numbered texture shifts by a quarter turn. Use the grid because the
+floral pattern repeats and can make a rotation harder to see.
+
+Say: “I added a rotation control by adding degrees divided by 360 to u.
+The remainder operation wraps the coordinate back into zero to one, so the
+texture continues across the seam. v stays the same, so the height is unchanged.”
+
+Try `--rotate -45` to shift the other way, or `--rotate 360` for a full turn.
+The default remains zero degrees. Rotated images have a separate filename.

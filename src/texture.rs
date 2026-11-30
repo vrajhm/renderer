@@ -67,6 +67,7 @@ pub struct CylindricalMap {
     pub center: Vec2,
     pub bottom: f32,
     pub top: f32,
+    rotation_turns: f32,
 }
 
 impl CylindricalMap {
@@ -76,13 +77,21 @@ impl CylindricalMap {
             center,
             bottom,
             top,
+            rotation_turns: 0.0,
         }
+    }
+
+    /// Shift the sampled image around the vase; 360 degrees is one full turn.
+    pub fn with_rotation(mut self, degrees: f32) -> Self {
+        assert!(degrees.is_finite(), "texture rotation must be finite");
+        self.rotation_turns = degrees.rem_euclid(360.0) / 360.0;
+        self
     }
 
     pub fn uv(&self, point: Vec3) -> Vec2 {
         let angle = (point.x - self.center.x).atan2(point.z - self.center.y);
         Vec2::new(
-            (0.5 + angle / std::f32::consts::TAU).rem_euclid(1.0),
+            (0.5 + angle / std::f32::consts::TAU + self.rotation_turns).rem_euclid(1.0),
             ((point.y - self.bottom) / (self.top - self.bottom)).clamp(0.0, 1.0),
         )
     }
@@ -130,6 +139,23 @@ mod mapping_tests {
         let a = m.uv(Vec3::new(1e-5, 0.0, -1.0)).x;
         let b = m.uv(Vec3::new(-1e-5, 0.0, -1.0)).x;
         assert!(a > 0.999 && b < 0.001);
+    }
+
+    #[test]
+    fn rotation_shifts_columns_wraps_and_preserves_height() {
+        let base = CylindricalMap::new(Vec2::ZERO, -1.0, 1.0);
+        let point = Vec3::new(0.0, 0.5, 1.0);
+        for (degrees, u) in [
+            (0.0, 0.5),
+            (90.0, 0.75),
+            (180.0, 0.0),
+            (-90.0, 0.25),
+            (360.0, 0.5),
+            (450.0, 0.75),
+        ] {
+            let uv = base.with_rotation(degrees).uv(point);
+            assert!(uv.abs_diff_eq(Vec2::new(u, 0.75), 1e-6));
+        }
     }
 
     #[test]
