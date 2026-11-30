@@ -32,7 +32,7 @@ def main():
     source=OUT/'Source'
     for name in MODULES:
         copy(f'src/{name}.rs',source)
-    for relative in ['Cargo.lock','src/bin/vase.rs','scripts/create_vase_textures.py',
+    for relative in ['Cargo.lock','src/bin/vase.rs','src/bin/vase-player.html','scripts/create_vase_textures.py',
                      'docs/texture-mapping.md','docs/vase-recording-guide.md']:
         copy(relative,source)
     for relative in ['assets/vase/pattern.png','assets/vase/grid.png','assets/vase/ATTRIBUTION.md']:

@@ -48,3 +48,14 @@ texture continues across the seam. v stays the same, so the height is unchanged.
 
 Try `--rotate -45` to shift the other way, or `--rotate 360` for a full turn.
 The default remains zero degrees. Rotated images have a separate filename.
+
+## Continuously rotating display
+
+Run `cargo run --release --bin vase -- --animate` once to render a full turn.
+Then open `renders/vase/animation_pattern/index.html` in a browser. The texture
+rotates forever on the stationary vase. Pause, reverse, or adjust speed using
+the controls. It works offline; keep the HTML beside its 72 PNG frames.
+
+For the numbered texture, use `--animate --grid` and open
+`renders/vase/animation_grid/index.html`. This makes the motion easier to explain.
+Rendering happens once; the browser replays the frames without re-rendering them.

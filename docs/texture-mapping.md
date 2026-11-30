@@ -79,3 +79,13 @@ The mapping adds `degrees / 360` to u before wrapping. Negative angles work,
 and a full turn returns to the original mapping. The vase geometry, v coordinate,
 and lights stay fixed. For a clear comparison, use `--preview --grid --rotate 90`;
 it saves `renders/vase/preview_grid_rotate_90.png`.
+
+## Looping display
+
+`cargo run --release --bin vase -- --animate` renders 72 frames, five degrees
+apart, at preview resolution. Open `renders/vase/animation_pattern/index.html`
+in a browser to play the loop indefinitely at 12 frames per second (six seconds
+per full turn). It includes pause, speed, and reverse controls and works offline.
+The duplicate 360-degree endpoint is omitted to avoid a pause at the seam.
+Use `--animate --grid` for a numbered diagnostic animation. `--rotate` chooses
+its starting angle, and `--texture` chooses a custom image.
