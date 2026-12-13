@@ -1,3 +1,4 @@
+mod controls;
 mod model;
 mod worker;
 use macroquad::prelude::*;
@@ -30,8 +31,9 @@ fn viewport() -> Rect {
 #[macroquad::main(window)]
 async fn main() {
     let (request, frames) = worker::start();
-    let model = model::Model::default();
-    let version = 1;
+    let mut controls = controls::Controls::default();
+    let mut model = model::Model::default();
+    let mut version = 1;
     request.send((version, model)).unwrap();
     let mut image = None;
     let mut status = "Tracing...".to_string();
@@ -42,6 +44,13 @@ async fn main() {
             draw_text("Enlarge the window", 10., 40., 22., WHITE);
             next_frame().await;
             continue;
+        }
+        let before = model;
+        controls.update(&mut model, v);
+        if before != model {
+            version += 1;
+            request.send((version, model)).unwrap();
+            status = "Updating...".into();
         }
         draw_rectangle(v.x, v.y, v.w, v.h, BLACK);
         draw_text("STUDIO", 20., 34., 26., ACCENT);
@@ -84,6 +93,7 @@ async fn main() {
                 },
             );
         }
+        controls.draw(model, v);
         draw_text(&status, v.x, screen_height() - 22., 19., MUTED);
         next_frame().await;
     }
