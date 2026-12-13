@@ -27,9 +27,31 @@ fn pick(m: Model, v: Rect, p: Vec2) -> Option<usize> {
         .filter(|&i| i < 2)
 }
 
+const AXES: [(V, Color, &str); 3] = [(V::X, RED, "X"), (V::Y, LIME, "Y"), (V::Z, SKYBLUE, "Z")];
+fn arm(v: Rect, origin: V, axis: V) -> Vec2 {
+    (screen(v, origin + axis * 0.1) - screen(v, origin)).normalize_or_zero() * 68.
+}
+
+// Invert perspective along a world axis using the cursor's projected displacement.
+fn constrained(v: Rect, origin: V, axis: V, delta: Vec2) -> Option<V> {
+    let depth = camera().project(origin)?.2;
+    let step = axis * 0.1;
+    let next_depth = camera().project(origin + step)?.2;
+    let span = screen(v, origin + step) - screen(v, origin);
+    let ratio = delta.dot(span) / span.length_squared();
+    let denom = next_depth - ratio * (next_depth - depth);
+    if denom <= 0.01 {
+        return None;
+    }
+    let pos = origin + step * (ratio * depth / denom);
+    let d = camera().project(pos)?.2;
+    ((3.0..18.).contains(&d) && v.contains(screen(v, pos))).then_some(pos)
+}
+
 #[derive(Default)]
 pub struct Controls {
     selected: usize,
+    axis: Option<V>,
     slider: Option<usize>,
     drag: Option<(Vec2, V)>,
 }
@@ -75,7 +97,15 @@ impl Controls {
     pub fn update(&mut self, m: &mut Model, v: Rect) {
         let p = Vec2::from(mouse_position());
         if is_mouse_button_pressed(MouseButton::Left) && v.contains(p) {
-            if let Some(i) = pick(*m, v, p) {
+            let origin = m.pos[self.selected];
+            let offset = p - screen(v, origin);
+            self.axis = AXES.iter().map(|a| a.0).find(|&axis| {
+                let dir = arm(v, origin, axis).normalize_or_zero();
+                (19.0..78.).contains(&offset.dot(dir)) && offset.perp_dot(dir).abs() < 9.
+            });
+            if self.axis.is_some() {
+                self.drag = Some((p, origin));
+            } else if let Some(i) = pick(*m, v, p) {
                 self.selected = i;
                 self.drag = Some((p, m.pos[i]));
             }
@@ -84,6 +114,18 @@ impl Controls {
             self.drag = None;
         }
         if let Some((start, origin)) = self.drag {
+            if p == start {
+                m.pos[self.selected] = origin;
+                return;
+            }
+            if let Some(axis) = self.axis {
+                if let Some(pos) = constrained(v, origin, axis, p - start) {
+                    if pos.y >= [1., 0.75, 0.1, 0.1][self.selected] {
+                        m.pos[self.selected] = pos;
+                    }
+                }
+                return;
+            }
             let depth = camera().project(origin).unwrap().2;
             let target = (screen(v, origin) + p - start).clamp(
                 v.point() + Vec2::splat(10.),
@@ -103,6 +145,13 @@ impl Controls {
             draw_circle(p.x, p.y, 7., if i == 2 { GOLD } else { SKYBLUE });
         }
         let center = screen(v, m.pos[self.selected]);
+        for (axis, color, label) in AXES {
+            let end = center + arm(v, m.pos[self.selected], axis);
+            draw_line(center.x, center.y, end.x, end.y, 6., BLACK);
+            draw_line(center.x, center.y, end.x, end.y, 3., color);
+            draw_circle(end.x, end.y, 9., color);
+            draw_text(label, end.x - 4., end.y + 5., 16., BLACK);
+        }
         draw_circle_lines(center.x, center.y, 16., 3., ACCENT);
         let x = screen_width() - PANEL + 24.;
         draw_text("INSPECTOR", x, 36., 18., MUTED);
@@ -119,4 +168,19 @@ fn pick_visible_handles_and_surfaces() {
         assert_eq!(pick(m, v, screen(v, m.pos[i])), Some(i));
     }
     assert_eq!(pick(m, v, vec2(24., 64.)), None);
+}
+
+#[test]
+fn dragging_each_axis_recovers_world_translation() {
+    let v = Rect::new(20., 60., 900., 600.);
+    let origin = Model::default().pos[0];
+    for (axis, _, _) in AXES {
+        let expected = origin + axis * 0.6;
+        let delta = screen(v, expected) - screen(v, origin);
+        assert!(
+            constrained(v, origin, axis, delta)
+                .unwrap()
+                .abs_diff_eq(expected, 0.0001)
+        );
+    }
 }
