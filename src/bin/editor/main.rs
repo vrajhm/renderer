@@ -56,8 +56,8 @@ async fn main() {
             Color::from_hex(0x1c2028),
         );
         let before = model;
-        controls.update(&mut model, v);
-        controls.sliders(&mut model);
+        controls.edit(&mut model, v);
+
         if before != model {
             version += 1;
             request.send((version, model)).unwrap();

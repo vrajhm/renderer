@@ -51,13 +51,44 @@ fn constrained(v: Rect, origin: V, axis: V, delta: Vec2) -> Option<V> {
 #[derive(Default)]
 pub struct Controls {
     selected: usize,
+    history: Vec<Model>,
+    snapshot: Option<Model>,
     axis: Option<V>,
     slider: Option<usize>,
     drag: Option<(Vec2, V)>,
 }
 
 impl Controls {
-    pub fn sliders(&mut self, m: &mut Model) {
+    pub fn edit(&mut self, m: &mut Model, v: Rect) {
+        if is_mouse_button_pressed(MouseButton::Left) {
+            self.snapshot = Some(*m);
+        }
+        self.update(m, v);
+        self.sliders(m);
+        if !is_mouse_button_down(MouseButton::Left) {
+            if let Some(previous) = self.snapshot.take().filter(|old| old != m) {
+                self.history.push(previous);
+            }
+            if is_key_pressed(KeyCode::Z) {
+                if let Some(previous) = self.history.pop() {
+                    *m = previous;
+                }
+            } else if is_key_pressed(KeyCode::R) && *m != Model::default() {
+                self.history.push(*m);
+                *m = Model::default();
+            }
+            for (i, key) in [KeyCode::Key1, KeyCode::Key2, KeyCode::Key3, KeyCode::Key4]
+                .iter()
+                .enumerate()
+            {
+                if is_key_pressed(*key) {
+                    self.selected = i;
+                }
+            }
+        }
+    }
+
+    fn sliders(&mut self, m: &mut Model) {
         let x = screen_width() - PANEL + 24.;
         let w = PANEL - 48.;
         let p = Vec2::from(mouse_position());
@@ -94,7 +125,7 @@ impl Controls {
         }
     }
 
-    pub fn update(&mut self, m: &mut Model, v: Rect) {
+    fn update(&mut self, m: &mut Model, v: Rect) {
         let p = Vec2::from(mouse_position());
         if is_mouse_button_pressed(MouseButton::Left) && v.contains(p) {
             let origin = m.pos[self.selected];
@@ -154,6 +185,13 @@ impl Controls {
         }
         draw_circle_lines(center.x, center.y, 16., 3., ACCENT);
         let x = screen_width() - PANEL + 24.;
+        draw_text(
+            "1-4 Select   Z Undo   R Reset",
+            x,
+            screen_height() - 26.,
+            16.,
+            MUTED,
+        );
         draw_text("INSPECTOR", x, 36., 18., MUTED);
         draw_text(NAMES[self.selected], x, 78., 30., WHITE);
         draw_text("Drag a sphere or light", x, 116., 20., MUTED);
