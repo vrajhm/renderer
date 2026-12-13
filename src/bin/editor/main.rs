@@ -29,9 +29,20 @@ fn viewport() -> Rect {
 
 #[macroquad::main(window)]
 async fn main() {
+    let (request, frames) = worker::start();
+    let model = model::Model::default();
+    let version = 1;
+    request.send((version, model)).unwrap();
+    let mut image = None;
+    let mut status = "Tracing...".to_string();
     loop {
         clear_background(Color::from_hex(0x111419));
         let v = viewport();
+        if v.w < 100. || screen_height() < 520. {
+            draw_text("Enlarge the window", 10., 40., 22., WHITE);
+            next_frame().await;
+            continue;
+        }
         draw_rectangle(v.x, v.y, v.w, v.h, BLACK);
         draw_text("STUDIO", 20., 34., 26., ACCENT);
         draw_text("RAY TRACER", 124., 33., 18., MUTED);
@@ -42,6 +53,38 @@ async fn main() {
             screen_height(),
             Color::from_hex(0x1c2028),
         );
+        if let Some(frame) = frames
+            .try_iter()
+            .filter(|f| f.version == version || f.width == 144)
+            .last()
+        {
+            let h = frame.width * 2 / 3;
+            image = Some(Texture2D::from_rgba8(frame.width, h, &frame.rgba));
+            status = format!(
+                "{} x {}    /    {} spp    /    {}",
+                frame.width,
+                h,
+                frame.samples,
+                if frame.samples == 4 {
+                    "Complete"
+                } else {
+                    "Refining"
+                }
+            );
+        }
+        if let Some(tex) = &image {
+            draw_texture_ex(
+                tex,
+                v.x,
+                v.y,
+                WHITE,
+                DrawTextureParams {
+                    dest_size: Some(vec2(v.w, v.h)),
+                    ..Default::default()
+                },
+            );
+        }
+        draw_text(&status, v.x, screen_height() - 22., 19., MUTED);
         next_frame().await;
     }
 }
