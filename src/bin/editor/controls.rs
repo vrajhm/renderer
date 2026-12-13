@@ -30,10 +30,48 @@ fn pick(m: Model, v: Rect, p: Vec2) -> Option<usize> {
 #[derive(Default)]
 pub struct Controls {
     selected: usize,
+    slider: Option<usize>,
     drag: Option<(Vec2, V)>,
 }
 
 impl Controls {
+    pub fn sliders(&mut self, m: &mut Model) {
+        let x = screen_width() - PANEL + 24.;
+        let w = PANEL - 48.;
+        let p = Vec2::from(mouse_position());
+        if !is_mouse_button_down(MouseButton::Left) {
+            self.slider = None;
+        }
+        let mut slider = |i: usize, name: &str, value: &mut f32, min: f32, max: f32| {
+            let y = 182. + i as f32 * 58.;
+            if is_mouse_button_pressed(MouseButton::Left)
+                && Rect::new(x - 8., y - 14., w + 16., 28.).contains(p)
+            {
+                self.slider = Some(i);
+            }
+            if self.slider == Some(i) {
+                *value = min + ((p.x - x) / w).clamp(0., 1.) * (max - min);
+            }
+            let end = x + w * (*value - min) / (max - min);
+            draw_text(name, x, y - 16., 20., WHITE);
+            draw_text(&format!("{:.2}", *value), x + w - 60., y - 16., 18., MUTED);
+            draw_line(x, y, x + w, y, 4., DARKGRAY);
+            draw_line(x, y, end, y, 4., ACCENT);
+            draw_circle(end, y, 6., WHITE);
+        };
+        if self.selected < 2 {
+            let mat = &mut m.surface[self.selected];
+            for (i, name) in ["Red", "Green", "Blue"].iter().enumerate() {
+                slider(i, name, &mut mat.diffuse[i], 0., 1.);
+            }
+            slider(3, "Specular", &mut mat.specular.x, 0., 1.);
+            mat.specular = V::splat(mat.specular.x);
+            slider(4, "Shininess", &mut mat.shininess, 1., 200.);
+        } else {
+            slider(0, "Intensity", &mut m.power[self.selected - 2], 0., 30.);
+        }
+    }
+
     pub fn update(&mut self, m: &mut Model, v: Rect) {
         let p = Vec2::from(mouse_position());
         if is_mouse_button_pressed(MouseButton::Left) && v.contains(p) {

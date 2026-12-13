@@ -45,13 +45,6 @@ async fn main() {
             next_frame().await;
             continue;
         }
-        let before = model;
-        controls.update(&mut model, v);
-        if before != model {
-            version += 1;
-            request.send((version, model)).unwrap();
-            status = "Updating...".into();
-        }
         draw_rectangle(v.x, v.y, v.w, v.h, BLACK);
         draw_text("STUDIO", 20., 34., 26., ACCENT);
         draw_text("RAY TRACER", 124., 33., 18., MUTED);
@@ -62,6 +55,14 @@ async fn main() {
             screen_height(),
             Color::from_hex(0x1c2028),
         );
+        let before = model;
+        controls.update(&mut model, v);
+        controls.sliders(&mut model);
+        if before != model {
+            version += 1;
+            request.send((version, model)).unwrap();
+            status = "Updating...".into();
+        }
         if let Some(frame) = frames
             .try_iter()
             .filter(|f| f.version == version || f.width == 144)
