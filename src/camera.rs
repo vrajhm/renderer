@@ -47,6 +47,20 @@ impl Camera {
         }
     }
 
+    /// Inverse of ray(), returning normalized coordinates and forward depth.
+    pub fn project(&self, point: Vec3) -> Option<(f32, f32, f32)> {
+        let offset = point - self.eye;
+        let depth = offset.dot(self.forward);
+        if depth <= 0.0 {
+            return None;
+        }
+        Some((
+            0.5 + offset.dot(self.right) / (2.0 * depth * self.half_width),
+            0.5 + offset.dot(self.up) / (2.0 * depth * self.half_height),
+            depth,
+        ))
+    }
+
     /// Generates a ray through normalized viewplane coordinates.
     /// (0, 0) is lower-left, (1, 1) is upper-right. Direction is not normalized.
     pub fn ray(&self, s: f32, t: f32) -> Ray {
@@ -65,6 +79,16 @@ mod tests {
 
     fn close(actual: Vec3, expected: Vec3) {
         assert!(actual.abs_diff_eq(expected, 1e-5), "{actual} != {expected}");
+    }
+
+    #[test]
+    fn projection_round_trip() {
+        let eye = Vec3::new(3., 2., 6.);
+        let camera = Camera::new(eye, Vec3::ZERO, Vec3::Y, 1.5, 44.);
+        let ray = camera.ray(0.2, 0.7);
+        let (s, t, d) = camera.project(eye + 5. * ray.direction()).unwrap();
+        close(Vec3::new(s, t, d), Vec3::new(0.2, 0.7, 5.));
+        assert!(camera.project(eye - ray.direction()).is_none());
     }
 
     #[test]
