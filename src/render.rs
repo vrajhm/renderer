@@ -1,4 +1,4 @@
-use crate::{Camera, Film, Scene, material::shade_pixel};
+use crate::{material::shade_pixel, Camera, Film, Scene};
 use glam::Vec3;
 
 /// Convert linear light to display sRGB only after averaging pixel samples.
@@ -30,22 +30,35 @@ pub fn render(
     let n = samples_per_axis;
     for y in 0..height {
         for x in 0..width {
-            let mut color = Vec3::ZERO;
-            for sy in 0..n {
-                for sx in 0..n {
-                    let s = (x as f32 + (sx as f32 + 0.5) / n as f32) / width as f32;
-                    let t = 1.0 - (y as f32 + (sy as f32 + 0.5) / n as f32) / height as f32;
-                    let ray = camera.ray(s, t);
-                    color += match scene.hit(&ray, 0.0, f32::INFINITY) {
-                        Some(hit) => shade_pixel(&hit, -ray.direction(), scene),
-                        None => scene.background,
-                    };
-                }
-            }
-            film.set_pixel(x, y, linear_to_rgb(color / (n * n) as f32));
+            film.set_pixel(x, y, pixel(camera, scene, width, height, x, y, n));
         }
     }
     film
+}
+
+/// Sample one pixel for either a full film or a cancellable preview.
+pub fn pixel(
+    camera: &Camera,
+    scene: &Scene,
+    width: u32,
+    height: u32,
+    x: u32,
+    y: u32,
+    n: u32,
+) -> [u8; 3] {
+    let mut color = Vec3::ZERO;
+    for sy in 0..n {
+        for sx in 0..n {
+            let s = (x as f32 + (sx as f32 + 0.5) / n as f32) / width as f32;
+            let t = 1.0 - (y as f32 + (sy as f32 + 0.5) / n as f32) / height as f32;
+            let ray = camera.ray(s, t);
+            color += match scene.hit(&ray, 0.0, f32::INFINITY) {
+                Some(hit) => shade_pixel(&hit, -ray.direction(), scene),
+                None => scene.background,
+            };
+        }
+    }
+    linear_to_rgb(color / (n * n) as f32)
 }
 
 #[cfg(test)]
