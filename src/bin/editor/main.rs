@@ -1,4 +1,5 @@
 mod model;
+mod worker;
 use macroquad::prelude::*;
 
 fn window() -> Conf {
