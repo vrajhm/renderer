@@ -68,3 +68,23 @@ fn edits_interrupt_refinement() {
     assert_eq!(next.samples, 1);
     assert_ne!(next.rgba, first.rgba);
 }
+
+#[test]
+fn complete_render_matches_offline_sampler() {
+    let (send, recv) = start();
+    let model = Model::default();
+    send.send((1, model)).unwrap();
+    for (width, samples) in [(144, 1), (432, 1), (1080, 1), (1080, 4)] {
+        let frame = recv
+            .recv_timeout(std::time::Duration::from_secs(120))
+            .unwrap();
+        assert_eq!((frame.width, frame.samples), (width, samples));
+        if samples == 4 {
+            let offset = (360 * 1080 + 540) * 4;
+            assert_eq!(
+                frame.rgba[offset..offset + 3],
+                pixel(&camera(), &model.scene(), 1080, 720, 540, 360, 2)
+            );
+        }
+    }
+}
