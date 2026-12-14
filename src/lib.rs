@@ -25,5 +25,8 @@ pub use light::PointLight;
 
 pub mod demo;
 
+pub mod polymesh;
+pub use polymesh::{PolyMesh, Triangle, TriangleHit};
+
 pub mod texture;
 pub mod vase;
