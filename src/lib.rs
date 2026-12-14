@@ -18,15 +18,8 @@ pub use plane::Plane;
 pub use scene::Scene;
 pub use shape::{Hit, Shape, ShapeData, Transform};
 
-pub mod stage1;
-
 pub mod light;
 pub use light::PointLight;
 
-pub mod demo;
-
 pub mod polymesh;
 pub use polymesh::{PolyMesh, Triangle, TriangleHit};
-
-pub mod texture;
-pub mod vase;
