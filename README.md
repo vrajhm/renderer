@@ -34,7 +34,7 @@ The floor and camera stay fixed. The wireframe and light markers are editor over
 
 ![Editor during a rotation](renders/studio/selection.png)
 
-The original renderer waits for the entire image. The editor sends a versioned scene snapshot to a background thread. The worker finishes the small preview even during a drag so continuous input cannot cancel every preview. During larger passes it checks for new edits after each row. The window discards outdated refinements.
+The original renderer waits for the entire image. The editor sends a versioned scene snapshot to a background thread. The editor renders three passes. A coordinator distributes rows to up to six CPU threads. They finish the small preview even during a drag so continuous input cannot cancel every preview. During larger passes they check for new edits before claiming each row. The editor skips the full-resolution single-sample pass. The gallery renders it separately for the aliasing comparison. The window discards outdated refinements.
 
 | First preview | Final pass |
 | --- | --- |
@@ -50,16 +50,17 @@ The [blocking reference](renders/studio/before.png) and [progressive result](ren
 
 ## Measurements
 
-Median elapsed time from sending the scene to receiving each image, over [three release runs](renders/studio/timing.csv) on a 2.3 GHz Intel Core i7 MacBook Pro. One render worker traced 32 triangles, one sphere and a plane under two point lights. Times are cumulative and exclude PNG encoding and display.
+Median elapsed time from sending the scene to receiving each image, over [three release runs](renders/studio/timing-parallel.csv) on a 2.3 GHz Intel Core i7 MacBook Pro. Six render threads traced 32 triangles, one sphere and a plane under two point lights. Times are cumulative and exclude PNG encoding and display.
 
 | Resolution | Samples per pixel | Time since request |
 | --- | ---: | ---: |
-| 144 × 96 | 1 | 9.80 ms |
-| 432 × 288 | 1 | 94.36 ms |
-| 1080 × 720 | 1 | 614.67 ms |
-| 1080 × 720 | 4 | 2509.81 ms |
+| 144 × 96 | 1 | 3.65 ms |
+| 432 × 288 | 1 | 25.38 ms |
+| 1080 × 720 | 4 | 514.92 ms |
 
-Run `cargo run --release --locked --bin editor -- --measure` to replay six pointer gestures. In a separate 360-frame run with capture disabled, 146 scene changes produced a median window frame interval of 16.67 ms and a 95th percentile of 17.52 ms. This measures window cadence. It does not measure input-to-display latency.
+The [original four-pass benchmark](renders/studio/timing.csv) used one rendering thread. It is retained for the poster and slides.
+
+Run `cargo run --release --locked --bin editor -- --measure` to replay six pointer gestures. In a separate 360-frame run with capture disabled, 146 scene changes produced a median window frame interval of 16.73 ms and a 95th percentile of 21.84 ms. This measures window cadence. It does not measure input-to-display latency.
 
 ## Course topics and source map
 

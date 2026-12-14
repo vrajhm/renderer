@@ -76,7 +76,7 @@ async fn main() {
         }
         if let Some(frame) = frames
             .try_iter()
-            .filter(|f| f.version == version || f.width == 144)
+            .filter(|f| f.version == version || u32::from(f.width) == worker::PASSES[0].0)
             .last()
         {
             let h = frame.width * 2 / 3;

@@ -13,14 +13,15 @@ fn main() {
         model::NAMES[0],
         m.mesh().triangles().len()
     );
+    eprintln!("{} render threads", worker::render_threads());
     let (send, recv) = worker::start();
     let mut images = Vec::new();
-    println!("run,preview_ms,medium_ms,full_ms,final_ms");
+    println!("run,preview_ms,medium_ms,final_ms");
     for run in 1..=3 {
         let start = Instant::now();
         send.send((run, m)).unwrap();
         let mut times = Vec::new();
-        for _ in 0..4 {
+        for _ in worker::PASSES {
             let frame = recv.recv().unwrap();
             times.push(start.elapsed().as_secs_f64() * 1000.);
             assert_eq!(frame.version, run);
@@ -28,15 +29,9 @@ fn main() {
                 images.push(frame);
             }
         }
-        println!(
-            "{run},{:.2},{:.2},{:.2},{:.2}",
-            times[0], times[1], times[2], times[3]
-        );
+        println!("{run},{:.2},{:.2},{:.2}", times[0], times[1], times[2]);
     }
-    for (name, f) in ["preview", "medium", "aliasing", "after"]
-        .into_iter()
-        .zip(images)
-    {
+    for (name, f) in ["preview", "medium", "after"].into_iter().zip(images) {
         let w = u32::from(f.width);
         eprintln!("{name}: {w}px, {} spp", f.samples);
         image::save_buffer(
@@ -49,6 +44,10 @@ fn main() {
         .unwrap();
     }
     let scene = m.scene();
+    // Keep the single-sample comparison out of the interactive render path.
+    renderer::render::render(&camera(), &scene, 1080, 720, 1)
+        .save_png("renders/studio/aliasing.png")
+        .unwrap();
     // The original blocking renderer provides a same-camera reference.
     renderer::render::render(&camera(), &scene, 1080, 720, 2)
         .save_png("renders/studio/before.png")
