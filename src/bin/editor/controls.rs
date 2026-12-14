@@ -60,6 +60,7 @@ fn constrained(v: Rect, origin: V, axis: V, delta: Vec2) -> Option<V> {
 #[derive(Default)]
 pub struct Controls {
     selected: usize,
+    notice: String,
     history: Vec<Model>,
     snapshot: Option<Model>,
     rotation: Option<(Vec2, f32)>,
@@ -78,6 +79,27 @@ impl Controls {
         if !is_mouse_button_down(MouseButton::Left) {
             if let Some(previous) = self.snapshot.take().filter(|old| old != m) {
                 self.history.push(previous);
+            }
+            if is_key_pressed(KeyCode::S) {
+                self.notice = if std::fs::write("studio.scene", crate::storage::encode(*m)).is_ok()
+                {
+                    "Saved studio.scene"
+                } else {
+                    "Save failed"
+                }
+                .into();
+            }
+            if is_key_pressed(KeyCode::L) {
+                if let Some(saved) = std::fs::read_to_string("studio.scene")
+                    .ok()
+                    .and_then(|s| crate::storage::decode(&s))
+                {
+                    self.history.push(*m);
+                    *m = saved;
+                    self.notice = "Loaded studio.scene".into();
+                } else {
+                    self.notice = "Missing or invalid scene".into();
+                }
             }
             if is_key_pressed(KeyCode::Z) {
                 if let Some(previous) = self.history.pop() {
@@ -228,6 +250,10 @@ impl Controls {
             16.,
             MUTED,
         );
+        if screen_height() > 565. {
+            draw_text("S Save    L Load", x, screen_height() - 53., 18., MUTED);
+            draw_text(&self.notice, x, screen_height() - 82., 18., ACCENT);
+        }
         draw_text("INSPECTOR", x, 36., 18., MUTED);
         draw_text(NAMES[self.selected], x, 78., 30., WHITE);
         draw_text(
