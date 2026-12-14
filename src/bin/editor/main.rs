@@ -37,6 +37,11 @@ async fn main() {
     request.send((version, model)).unwrap();
     let mut image = None;
     let mut status = "Tracing...".to_string();
+    let capture = std::env::var_os("STUDIO_CAPTURE").map(std::path::PathBuf::from);
+    let measure = std::env::args().any(|arg| arg == "--measure");
+    let mut frame_no = 0;
+    let mut intervals = Vec::new();
+    let mut last = std::time::Instant::now();
     loop {
         clear_background(Color::from_hex(0x111419));
         let v = viewport();
@@ -56,7 +61,13 @@ async fn main() {
             Color::from_hex(0x1c2028),
         );
         let before = model;
-        controls.edit(&mut model, v);
+        let scripted = capture.is_some() || measure;
+        let pointer = if scripted {
+            controls::Pointer::replay(v, frame_no)
+        } else {
+            controls::Pointer::live()
+        };
+        controls.edit(&mut model, v, pointer);
 
         if before != model {
             version += 1;
@@ -96,7 +107,35 @@ async fn main() {
         }
         controls.draw(model, v);
         draw_text(&status, v.x, screen_height() - 22., 19., MUTED);
+        if scripted {
+            draw_circle(
+                pointer.p.x,
+                pointer.p.y,
+                7.,
+                if pointer.down { YELLOW } else { WHITE },
+            );
+            draw_circle_lines(pointer.p.x, pointer.p.y, 9., 2., BLACK);
+            if let Some(dir) = &capture {
+                let path = dir.join(format!("{frame_no:04}.png"));
+                get_screen_data().export_png(path.to_str().unwrap());
+            }
+            frame_no += 1;
+        }
         next_frame().await;
+        if scripted {
+            intervals.push(last.elapsed().as_secs_f64() * 1000.);
+            last = std::time::Instant::now();
+            if frame_no == 360 {
+                intervals.sort_by(f64::total_cmp);
+                println!(
+                    "360 frames, {} changes, median {:.2} ms, p95 {:.2} ms",
+                    version - 1,
+                    intervals[179],
+                    intervals[341]
+                );
+                break;
+            }
+        }
     }
 }
 

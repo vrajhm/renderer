@@ -59,6 +59,7 @@ fn constrained(v: Rect, origin: V, axis: V, delta: Vec2) -> Option<V> {
 
 #[derive(Default)]
 pub struct Controls {
+    pointer: Pointer,
     selected: usize,
     notice: String,
     history: Vec<Model>,
@@ -70,13 +71,14 @@ pub struct Controls {
 }
 
 impl Controls {
-    pub fn edit(&mut self, m: &mut Model, v: Rect) {
-        if is_mouse_button_pressed(MouseButton::Left) {
+    pub fn edit(&mut self, m: &mut Model, v: Rect, pointer: Pointer) {
+        self.pointer = pointer;
+        if self.pointer.pressed {
             self.snapshot = Some(*m);
         }
         self.update(m, v);
         self.sliders(m);
-        if !is_mouse_button_down(MouseButton::Left) {
+        if !self.pointer.down {
             if let Some(previous) = self.snapshot.take().filter(|old| old != m) {
                 self.history.push(previous);
             }
@@ -123,15 +125,13 @@ impl Controls {
     fn sliders(&mut self, m: &mut Model) {
         let x = screen_width() - PANEL + 24.;
         let w = PANEL - 48.;
-        let p = Vec2::from(mouse_position());
-        if !is_mouse_button_down(MouseButton::Left) {
+        let p = self.pointer.p;
+        if !self.pointer.down {
             self.slider = None;
         }
         let mut slider = |i: usize, name: &str, value: &mut f32, min: f32, max: f32| {
             let y = 182. + i as f32 * 58.;
-            if is_mouse_button_pressed(MouseButton::Left)
-                && Rect::new(x - 8., y - 14., w + 16., 28.).contains(p)
-            {
+            if self.pointer.pressed && Rect::new(x - 8., y - 14., w + 16., 28.).contains(p) {
                 self.slider = Some(i);
             }
             if self.slider == Some(i) {
@@ -158,8 +158,8 @@ impl Controls {
     }
 
     fn update(&mut self, m: &mut Model, v: Rect) {
-        let p = Vec2::from(mouse_position());
-        if is_mouse_button_pressed(MouseButton::Left) && v.contains(p) {
+        let p = self.pointer.p;
+        if self.pointer.pressed && v.contains(p) {
             let origin = m.pos[self.selected];
             let offset = p - screen(v, origin);
             self.axis = AXES.iter().map(|a| a.0).find(|&axis| {
@@ -175,7 +175,7 @@ impl Controls {
                 self.drag = Some((p, m.pos[i]));
             }
         }
-        if !is_mouse_button_down(MouseButton::Left) {
+        if !self.pointer.down {
             self.rotation = None;
             self.drag = None;
         }
@@ -302,4 +302,40 @@ fn overlapping_lights_pick_closest_marker() {
     m.pos[3] = m.pos[2] + V::X * 0.04;
     assert_eq!(pick(m, v, screen(v, m.pos[3])), Some(3));
     assert_eq!(pick(m, v, screen(v, m.pos[2])), Some(2));
+}
+
+#[derive(Default, Copy, Clone)]
+pub struct Pointer {
+    pub p: Vec2,
+    pub pressed: bool,
+    pub down: bool,
+}
+impl Pointer {
+    pub fn live() -> Self {
+        Self {
+            p: mouse_position().into(),
+            pressed: is_mouse_button_pressed(MouseButton::Left),
+            down: is_mouse_button_down(MouseButton::Left),
+        }
+    }
+    // Fixed pointer path for a repeatable screen recording at 12 frames per second.
+    pub fn replay(v: Rect, frame: usize) -> Self {
+        let m = Model::default();
+        let tick = frame % 60;
+        let t = ((tick as f32 - 6.) / 24.).clamp(0., 1.);
+        let slider = |y| vec2(screen_width() - PANEL + 24. + 232. * (0.25 + t * 0.67), y);
+        let p = match frame / 60 {
+            0 => screen(v, m.pos[0]) + 94. * Vec2::from_angle(1.7 * t),
+            1 => screen(v, m.pos[1]) + vec2(25., -112.) * t,
+            2 => slider(240.),
+            3 => screen(v, m.pos[2]) + vec2(290., 62.) * t,
+            4 => slider(182.),
+            _ => screen(v, m.pos[0]) + arm(v, m.pos[0], V::Y) + vec2(0., -70.) * t,
+        };
+        Self {
+            p,
+            pressed: tick == 6,
+            down: (6..=30).contains(&tick),
+        }
+    }
 }
