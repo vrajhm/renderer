@@ -4,6 +4,7 @@ use crate::{
 };
 use ::glam::Vec3 as V;
 use macroquad::prelude::*;
+use renderer::Shape;
 
 fn screen(v: Rect, p: V) -> Vec2 {
     let (s, t, _) = camera().project(p).unwrap();
@@ -13,7 +14,15 @@ fn ray(v: Rect, p: Vec2) -> renderer::Ray {
     camera().ray((p.x - v.x) / v.w, 1. - (p.y - v.y) / v.h)
 }
 fn pick(m: Model, v: Rect, p: Vec2) -> Option<usize> {
-    if let Some(i) = (2..4).find(|&i| screen(v, m.pos[i]).distance(p) < 17.) {
+    if let Some(i) = (2..4)
+        .rev()
+        .filter(|&i| screen(v, m.pos[i]).distance(p) < 17.)
+        .min_by(|&a, &b| {
+            screen(v, m.pos[a])
+                .distance(p)
+                .total_cmp(&screen(v, m.pos[b]).distance(p))
+        })
+    {
         return Some(i);
     }
     let r = ray(v, p);
@@ -53,6 +62,7 @@ pub struct Controls {
     selected: usize,
     history: Vec<Model>,
     snapshot: Option<Model>,
+    rotation: Option<(Vec2, f32)>,
     axis: Option<V>,
     slider: Option<usize>,
     drag: Option<(Vec2, V)>,
@@ -134,7 +144,9 @@ impl Controls {
                 let dir = arm(v, origin, axis).normalize_or_zero();
                 (19.0..78.).contains(&offset.dot(dir)) && offset.perp_dot(dir).abs() < 9.
             });
-            if self.axis.is_some() {
+            if self.selected == 0 && (offset.length() - 94.).abs() < 8. {
+                self.rotation = Some((offset, m.yaw));
+            } else if self.axis.is_some() {
                 self.drag = Some((p, origin));
             } else if let Some(i) = pick(*m, v, p) {
                 self.selected = i;
@@ -142,7 +154,15 @@ impl Controls {
             }
         }
         if !is_mouse_button_down(MouseButton::Left) {
+            self.rotation = None;
             self.drag = None;
+        }
+        if let Some((initial, yaw)) = self.rotation {
+            let offset = p - screen(v, m.pos[0]);
+            if offset.length() > 1. {
+                m.yaw = yaw - initial.perp_dot(offset).atan2(initial.dot(offset));
+            }
+            return;
         }
         if let Some((start, origin)) = self.drag {
             if p == start {
@@ -170,6 +190,22 @@ impl Controls {
     }
 
     pub fn draw(&self, m: Model, v: Rect) {
+        if self.selected == 0 {
+            let mesh = m.mesh();
+            let transform = mesh.data().transform.matrix();
+            for tri in mesh.triangles() {
+                let points = mesh
+                    .triangle_vertices(tri)
+                    .map(|p| screen(v, transform.transform_point3(p)));
+                for i in 0..3 {
+                    let a = points[i];
+                    let b = points[(i + 1) % 3];
+                    draw_line(a.x, a.y, b.x, b.y, 1.1, Color::new(1., 0.53, 0.12, 0.65));
+                }
+            }
+            let c = screen(v, m.pos[0]);
+            draw_circle_lines(c.x, c.y, 94., 4., ORANGE);
+        }
         for i in 2..4 {
             let p = screen(v, m.pos[i]);
             draw_circle(p.x, p.y, 11., BLACK);
@@ -194,7 +230,17 @@ impl Controls {
         );
         draw_text("INSPECTOR", x, 36., 18., MUTED);
         draw_text(NAMES[self.selected], x, 78., 30., WHITE);
-        draw_text("Drag a sphere or light", x, 116., 20., MUTED);
+        draw_text(
+            if self.selected == 0 {
+                "Orange ring rotates Y"
+            } else {
+                "Drag surface or light"
+            },
+            x,
+            116.,
+            20.,
+            MUTED,
+        );
     }
 }
 
@@ -221,4 +267,13 @@ fn dragging_each_axis_recovers_world_translation() {
                 .abs_diff_eq(expected, 0.0001)
         );
     }
+}
+
+#[test]
+fn overlapping_lights_pick_closest_marker() {
+    let mut m = Model::default();
+    let v = Rect::new(0., 0., 900., 600.);
+    m.pos[3] = m.pos[2] + V::X * 0.04;
+    assert_eq!(pick(m, v, screen(v, m.pos[3])), Some(3));
+    assert_eq!(pick(m, v, screen(v, m.pos[2])), Some(2));
 }
