@@ -139,7 +139,7 @@ impl Controls {
             }
             let end = x + w * (*value - min) / (max - min);
             draw_text(name, x, y - 16., 20., WHITE);
-            draw_text(&format!("{:.2}", *value), x + w - 60., y - 16., 18., MUTED);
+            draw_text(format!("{:.2}", *value), x + w - 60., y - 16., 18., MUTED);
             draw_line(x, y, x + w, y, 4., DARKGRAY);
             draw_line(x, y, end, y, 4., ACCENT);
             draw_circle(end, y, 6., WHITE);
@@ -192,10 +192,10 @@ impl Controls {
                 return;
             }
             if let Some(axis) = self.axis {
-                if let Some(pos) = constrained(v, origin, axis, p - start) {
-                    if pos.y >= [1., 0.75, 0.1, 0.1][self.selected] {
-                        m.pos[self.selected] = pos;
-                    }
+                if let Some(pos) = constrained(v, origin, axis, p - start)
+                    && pos.y >= [1., 0.75, 0.1, 0.1][self.selected]
+                {
+                    m.pos[self.selected] = pos;
                 }
                 return;
             }
@@ -338,4 +338,46 @@ impl Pointer {
             down: (6..=30).contains(&tick),
         }
     }
+}
+
+#[test]
+fn drag_preserves_depth_and_returns_to_origin() {
+    let v = Rect::new(20., 60., 900., 600.);
+    for i in 0..4 {
+        let mut m = Model::default();
+        let mut controls = Controls::default();
+        let start = screen(v, m.pos[i]);
+        controls.pointer = Pointer {
+            p: start,
+            pressed: true,
+            down: true,
+        };
+        controls.update(&mut m, v);
+        let before = m;
+        let target = start + vec2(20., -6.);
+        controls.pointer = Pointer {
+            p: target,
+            pressed: false,
+            down: true,
+        };
+        controls.update(&mut m, v);
+        assert!(screen(v, m.pos[i]).distance(target) < 0.01);
+        assert!(
+            (camera().project(before.pos[i]).unwrap().2 - camera().project(m.pos[i]).unwrap().2)
+                .abs()
+                < 0.001
+        );
+        controls.pointer.p = start;
+        controls.update(&mut m, v);
+        assert!(before == m);
+    }
+}
+#[test]
+fn front_sphere_occludes_the_mesh() {
+    let v = Rect::new(20., 60., 900., 600.);
+    let mut m = Model::default();
+    let p = screen(v, m.pos[0]);
+    let r = ray(v, p);
+    m.pos[1] = r.at(5.);
+    assert_eq!(pick(m, v, p), Some(1));
 }
